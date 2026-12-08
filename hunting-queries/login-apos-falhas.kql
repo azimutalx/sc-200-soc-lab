@@ -1,0 +1,18 @@
+// Hunting: logins bem-sucedidos logo após uma sequência de falhas
+// Tabela: SigninLogs
+// Cenário: um atacante acerta a senha depois de muitas tentativas.
+// O que procurar no resultado: usuário com falhas seguidas de sucesso,
+// principalmente de IP ou país diferente do habitual.
+// Próximo passo: investigar o dispositivo, a sessão e se houve
+// movimentação lateral ou acesso a dados sensíveis depois do login.
+
+SigninLogs
+| where TimeGenerated > ago(24h)
+| summarize
+    Failed = countif(ResultType != 0),
+    Success = countif(ResultType == 0),
+    IPs = make_set(IPAddress),
+    Locations = make_set(Location)
+    by UserPrincipalName, bin(TimeGenerated, 1h)
+| where Failed >= 5 and Success >= 1
+| order by Failed desc

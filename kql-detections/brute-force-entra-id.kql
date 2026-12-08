@@ -1,0 +1,22 @@
+// Detecção: tentativas de login falhas em sequência no Entra ID
+// Tabela: SigninLogs
+// Técnica MITRE ATT&CK: T1110.001 — Brute Force: Password Guessing
+// O que detecta: um mesmo usuário com muitas falhas de login em um curto período,
+// comportamento típico de tentativa de força bruta ou password spraying.
+// Falsos positivos: usuário digitando a senha errada várias vezes, senha expirada
+// ou aplicativo com credencial antiga tentando autenticar em loop.
+// Ação sugerida: verificar se houve login bem-sucedido depois das falhas,
+// checar IP/localização e, se confirmado, resetar a senha e bloquear o IP.
+
+SigninLogs
+| where TimeGenerated > ago(1h)
+| where ResultType != 0 // 0 = sucesso; qualquer outro valor é falha
+| summarize
+    FailedAttempts = count(),
+    FirstAttempt = min(TimeGenerated),
+    LastAttempt = max(TimeGenerated),
+    IPs = make_set(IPAddress),
+    FailureReasons = make_set(ResultDescription)
+    by UserPrincipalName
+| where FailedAttempts >= 10
+| order by FailedAttempts desc
