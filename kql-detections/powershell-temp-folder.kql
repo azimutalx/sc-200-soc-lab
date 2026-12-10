@@ -1,0 +1,21 @@
+// Detecção: powershell.exe executado a partir de pasta temporária
+// Tabela: DeviceProcessEvents (Defender for Endpoint / Advanced Hunting)
+// Técnica MITRE ATT&CK: T1059.001 — PowerShell
+// O que detecta: qualquer dispositivo da organização que executou o
+// powershell.exe a partir de uma pasta temporária nos últimos 7 dias.
+// Atacantes usam pastas temporárias para dropar e executar payloads sem
+// deixar rastro no disco — PowerShell de Temp é um clássico de
+// living-off-the-land.
+// Falsos positivos: scripts legítimos de instalação ou atualização que
+// rodam de Temp, e administradores testando scripts.
+// Ação sugerida: checar a linha de comando (ProcessCommandLine) —
+// comandos codificados (-enc), download de arquivo (Invoke-WebRequest,
+// certutil, bitsadmin) ou conexão externa confirmam malícia. Se confirmado,
+// isolar o dispositivo e resetar a senha do usuário.
+
+DeviceProcessEvents
+| where Timestamp >= ago(7d)
+| where FileName =~ "powershell.exe"
+| where FolderPath has @"\Temp\" or FolderPath has @"\Tmp\"
+| project Timestamp, DeviceName, AccountName, FolderPath, ProcessCommandLine
+| sort by Timestamp desc
